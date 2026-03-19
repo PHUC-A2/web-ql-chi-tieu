@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout/base :: layout(~{::main})}">
+<main>
+    <!-- Page Header -->
+    <div class="page-header fade-in-up">
+        <h2 class="page-title">
+            <i class="fas fa-coins text-success"></i> Quản Lý Thu Nhập
+        </h2>
+        <div class="d-flex flex-wrap gap-2">
+            <button class="btn btn-outline-success" onclick="xuatDuLieu('excel')">
+                <i class="fas fa-file-excel me-1"></i>Excel
+            </button>
+            <button class="btn btn-outline-danger" onclick="xuatDuLieu('pdf')">
+                <i class="fas fa-file-pdf me-1"></i>PDF
+            </button>
+            <button class="btn-luxury btn-gold" onclick="moModalThem()">
+                <i class="fas fa-plus"></i> Thêm Thu Nhập
+            </button>
+        </div>
+    </div>
+
+    <!-- Filter -->
+    <div class="card-luxury mb-4 fade-in-up">
+        <div class="row g-2 align-items-end">
+            <div class="col-6 col-md-3">
+                <label class="form-label-luxury">Từ ngày</label>
+                <input type="date" id="tuNgay" class="form-control input-luxury" />
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label-luxury">Đến ngày</label>
+                <input type="date" id="denNgay" class="form-control input-luxury" />
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label-luxury">Danh mục</label>
+                <select id="locDanhMuc" class="form-select input-luxury">
+                    <option value="">Tất cả danh mục</option>
+                    <option th:each="dm : ${danhMucs}" th:value="${dm.id}" th:text="${dm.bieuTuong + ' ' + dm.ten}">Danh
+                        mục</option>
+                </select>
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label-luxury">Sắp xếp</label>
+                <select id="sapXep" class="form-select input-luxury">
+                    <option value="ngayGiaoDich,DESC">Ngày mới nhất</option>
+                    <option value="ngayGiaoDich,ASC">Ngày cũ nhất</option>
+                    <option value="soTien,DESC">Số tiền cao nhất</option>
+                    <option value="soTien,ASC">Số tiền thấp nhất</option>
+                    <option value="maDanhMuc,ASC">Danh mục A-Z</option>
+                </select>
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label-luxury">Từ số tiền</label>
+                <input type="number" id="soTienMin" class="form-control input-luxury" placeholder="VD: 50000" min="0" />
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label-luxury">Đến số tiền</label>
+                <input type="number" id="soTienMax" class="form-control input-luxury" placeholder="VD: 500000"
+                    min="0" />
+            </div>
+            <div class="col-12 col-md-3">
+                <label class="form-label-luxury">Lọc theo nhãn</label>
+                <input type="text" id="locNhan" class="form-control input-luxury" placeholder="VD: bonus, du an" />
+            </div>
+            <div class="col-12 col-md-3">
+                <div class="d-flex gap-2">
+                    <button class="btn-luxury flex-grow-1" onclick="timKiem()">
+                        <i class="fas fa-search"></i> Lọc
+                    </button>
+                    <button class="btn btn-outline-secondary" onclick="xoaBoLoc()" title="Xóa bộ lọc">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card-luxury mb-4 fade-in-up">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h6 class="fw-bold mb-0"><i class="fas fa-tags text-gold me-2"></i>Tag Cloud</h6>
+            <small style="color:var(--mau-chu-phu)">Nhấn để lọc nhanh</small>
+        </div>
+        <div id="tagCloud" class="tag-cloud-wrap"></div>
+    </div>
+
+    <!-- Danh sách -->
+    <div class="card-luxury fade-in-up">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <span id="tongSoGiaoDich" style="font-size:0.875rem;color:var(--mau-chu-phu)">Đang tải...</span>
+        </div>
+        <div id="danhSachThuNhap" class="row g-2">
+            <div class="col-12 text-center py-4">
+                <div class="spinner-luxury"></div>
+            </div>
+        </div>
+        <div class="d-flex justify-content-center mt-4">
+            <ul class="pagination pagination-luxury mb-0" id="paginationThuNhap"></ul>
+        </div>
+    </div>
+
+    <!-- Modal Thêm/Sửa -->
+    <div class="modal fade modal-luxury" id="modalThuNhap" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold" id="tieuDeModal">Thêm Thu Nhập Mới</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="formThuNhap" novalidate>
+                        <input type="hidden" id="giaoDichId" />
+                        <div class="mb-3">
+                            <label class="form-label-luxury">Số Tiền (₫) <span class="text-danger">*</span></label>
+                            <input type="number" id="soTien" class="form-control input-luxury" placeholder="0"
+                                min="1000" required />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label-luxury">Danh Mục <span class="text-danger">*</span></label>
+                            <select id="maDanhMuc" class="form-select input-luxury" required>
+                                <option value="">-- Chọn danh mục --</option>
+                                <option th:each="dm : ${danhMucs}" th:value="${dm.id}"
+                                    th:text="${dm.bieuTuong + ' ' + dm.ten}">Danh mục</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label-luxury">Ngày Thu <span class="text-danger">*</span></label>
+                            <input type="date" id="ngayGiaoDich" class="form-control input-luxury" required />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label-luxury">Mô Tả</label>
+                            <textarea id="moTa" class="form-control input-luxury" rows="2"
+                                placeholder="Nhập mô tả (tùy chọn)..." maxlength="500"></textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label-luxury">Nhãn (Tags)</label>
+                            <div id="tagInputContainer" class="tag-input-wrapper">
+                                <div class="tag-area" id="tagArea"></div>
+                                <input type="text" id="tagInput" class="form-control input-luxury mt-1"
+                                    placeholder="Nhập nhãn rồi nhấn Enter..." autocomplete="off" list="goiYNhanList" />
+                                <datalist id="goiYNhanList"></datalist>
+                            </div>
+                            <small style="color:var(--mau-chu-phu);font-size:0.75rem">Nhấn Enter hoặc dấu phẩy để thêm
+                                nhãn</small>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button>
+                    <button type="button" class="btn-luxury btn-gold" onclick="luuGiaoDich()">
+                        <i class="fas fa-save me-1"></i>Lưu
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let trangHienTai = 0;
+        const TRANG_SIZE = 12;
+        const boLoc = { loai: 'THU_NHAP' };
+        let tagList = [];
+        let goiYNhan = [];
+
+        const tagInput = document.getElementById('tagInput');
+        const tagArea = document.getElementById('tagArea');
+
+        function renderTags() {
+            tagArea.innerHTML = tagList.map(t => `
+            <span class="tag-pill">${t}
+                <button type="button" onclick="xoaTag('${t}')"
+                        style="background:none;border:none;color:inherit;cursor:pointer;padding:0 0 0 4px;font-size:0.85em">×</button>
+            </span>`).join('');
+        }
+        function xoaTag(t) { tagList = tagList.filter(x => x !== t); renderTags(); }
+
+        tagInput.addEventListener('keydown', e => {
+            if (e.key === 'Enter' || e.key === ',') {
+                e.preventDefault();
+                const val = tagInput.value.trim().replace(/,$/, '');
+                if (val && !tagList.includes(val)) { tagList.push(val); renderTags(); }
+                tagInput.value = '';
+            }
+            if (e.key === 'Backspace' && !tagInput.value && tagList.length) {
+                tagList.pop(); renderTags();
+            }
+        });
+
+        async function taiGoiYNhan() {
+            const ds = await ML.goiAPI('/api/giao-dich/tags-goi-y?loai=THU_NHAP&gioiHan=20');
+            goiYNhan = Array.isArray(ds) ? ds : [];
+            const datalist = document.getElementById('goiYNhanList');
+            datalist.innerHTML = goiYNhan.map(item => `<option value="${item}"></option>`).join('');
+        }
+
+        async function taiTagCloud() {
+            const ds = await ML.goiAPI('/api/giao-dich/tags-thong-ke?loai=THU_NHAP&gioiHan=20');
+            const container = document.getElementById('tagCloud');
+            if (!Array.isArray(ds) || ds.length === 0) {
+                container.innerHTML = '<span style="color:var(--mau-chu-mo)">Chưa có nhãn nào</span>';
+                return;
+            }
+            const max = Math.max(...ds.map(item => item.soLan));
+            container.innerHTML = ds.map(item => {
+                const size = 0.78 + (item.soLan / max) * 0.45;
+                return `<button type="button" class="tag-cloud-item" style="font-size:${size}rem" onclick="chonNhanCloud('${encodeURIComponent(item.nhan)}')">${item.nhan} (${item.soLan})</button>`;
+            }).join('');
+        }
+
+        function chonNhanCloud(nhanEncoded) {
+            document.getElementById('locNhan').value = decodeURIComponent(nhanEncoded);
+            timKiem();
+        }
+
+        async function taiDanhSach(trang = 0) {
+            trangHienTai = trang;
+            const sapXepVal = document.getElementById('sapXep').value.split(',');
+            const params = new URLSearchParams({
+                page: trang,
+                size: TRANG_SIZE,
+                loai: 'THU_NHAP',
+                sortBy: sapXepVal[0],
+                sortDir: sapXepVal[1]
+            });
+            if (boLoc.tuNgay) params.set('tuNgay', boLoc.tuNgay);
+            if (boLoc.denNgay) params.set('denNgay', boLoc.denNgay);
+            if (boLoc.maDanhMuc) params.set('maDanhMuc', boLoc.maDanhMuc);
+            if (boLoc.soTienMin) params.set('tuSoTien', boLoc.soTienMin);
+            if (boLoc.soTienMax) params.set('denSoTien', boLoc.soTienMax);
+            if (boLoc.nhan) params.set('nhan', boLoc.nhan);
+
+            try {
+                const data = await ML.goiAPI('/api/giao-dich?' + params);
+                hienThiDanhSach(data);
+                hienThiPhanTrang(data);
+            } catch (e) { ML.hienThiThongBao(e.message, 'error'); }
+        }
+
+        function hienThiDanhSach(data) {
+            const container = document.getElementById('danhSachThuNhap');
+            document.getElementById('tongSoGiaoDich').textContent = `Tổng: ${data.totalElements} khoản thu`;
+
+            if (!data.content || data.content.length === 0) {
+                container.innerHTML = `<div class="col-12"><div class="empty-state">
+                <div class="empty-state-icon">💰</div>
+                <h5>Chưa có khoản thu nào</h5>
+                <p>Nhấn "Thêm Thu Nhập" để bắt đầu ghi chép</p>
+            </div></div>`;
+                return;
+            }
+
+            container.innerHTML = data.content.map(gd => {
+                const ngay = ML.dinhDangNgay(gd.ngayGiaoDich);
+                const soTien = Math.abs(gd.soTien).toLocaleString('vi-VN');
+                const tags = gd.nhan && gd.nhan.length
+                    ? `<div class="mt-1">${gd.nhan.map(t => `<span class="tag-pill" style="font-size:0.65rem">${t}</span>`).join('')}</div>`
+                    : '';
+                return `<div class="col-12 col-md-6 col-xl-4">
+                <div class="gd-card" onclick="suaGiaoDich('${gd.id}')">
+                    <div class="gd-icon" style="background:${gd.maMauDanhMuc}22">${gd.bieuTuongDanhMuc}</div>
+                    <div class="gd-info">
+                        <div class="gd-category">${gd.tenDanhMuc}</div>
+                        <div class="gd-description">${gd.moTa || '—'}</div>
+                        <div class="gd-date">${ngay}</div>
+                        ${tags}
+                    </div>
+                    <div class="text-end">
+                        <div class="gd-amount amount-thu">+${soTien} ₫</div>
+                        <button class="btn btn-sm mt-1" style="background:rgba(220,38,38,0.1);color:#dc2626;border:none;border-radius:6px"
+                                onclick="event.stopPropagation();xoaGiaoDich('${gd.id}')">
+                            <i class="fas fa-trash fa-xs"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>`;
+            }).join('');
+        }
+
+        function hienThiPhanTrang(data) {
+            const ul = document.getElementById('paginationThuNhap');
+            if (data.totalPages <= 1) { ul.innerHTML = ''; return; }
+            let html = '';
+            html += `<li class="page-item ${data.first ? 'disabled' : ''}">
+            <a class="page-link" onclick="taiDanhSach(${trangHienTai - 1})"><i class="fas fa-chevron-left"></i></a></li>`;
+            for (let i = 0; i < data.totalPages; i++) {
+                html += `<li class="page-item ${i === trangHienTai ? 'active' : ''}">
+                <a class="page-link" onclick="taiDanhSach(${i})">${i + 1}</a></li>`;
+            }
+            html += `<li class="page-item ${data.last ? 'disabled' : ''}">
+            <a class="page-link" onclick="taiDanhSach(${trangHienTai + 1})"><i class="fas fa-chevron-right"></i></a></li>`;
+            ul.innerHTML = html;
+        }
+
+        function timKiem() {
+            const soTienMin = document.getElementById('soTienMin').value || null;
+            const soTienMax = document.getElementById('soTienMax').value || null;
+            if (soTienMin && soTienMax && Number(soTienMin) > Number(soTienMax)) {
+                ML.hienThiThongBao('Khoảng số tiền không hợp lệ', 'warning');
+                return;
+            }
+
+            boLoc.tuNgay = document.getElementById('tuNgay').value || null;
+            boLoc.denNgay = document.getElementById('denNgay').value || null;
+            boLoc.maDanhMuc = document.getElementById('locDanhMuc').value || null;
+            boLoc.soTienMin = soTienMin;
+            boLoc.soTienMax = soTienMax;
+            boLoc.nhan = document.getElementById('locNhan').value.trim() || null;
+            taiDanhSach(0);
+        }
+        function xoaBoLoc() {
+            ['tuNgay', 'denNgay', 'soTienMin', 'soTienMax', 'locNhan'].forEach(id => document.getElementById(id).value = '');
+            document.getElementById('locDanhMuc').value = '';
+            document.getElementById('sapXep').value = 'ngayGiaoDich,DESC';
+            boLoc.tuNgay = boLoc.denNgay = boLoc.maDanhMuc = boLoc.soTienMin = boLoc.soTienMax = boLoc.nhan = null;
+            taiDanhSach(0);
+        }
+
+        function moModalThem() {
+            document.getElementById('tieuDeModal').textContent = 'Thêm Thu Nhập Mới';
+            document.getElementById('giaoDichId').value = '';
+            document.getElementById('formThuNhap').reset();
+            tagList = []; renderTags(); tagInput.value = '';
+            ML.datNgayHomNay('ngayGiaoDich');
+            new bootstrap.Modal(document.getElementById('modalThuNhap')).show();
+        }
+
+        async function suaGiaoDich(id) {
+            try {
+                const gd = await ML.goiAPI('/api/giao-dich/' + id);
+                document.getElementById('tieuDeModal').textContent = 'Sửa Thu Nhập';
+                document.getElementById('giaoDichId').value = id;
+                document.getElementById('soTien').value = gd.soTien;
+                document.getElementById('maDanhMuc').value = gd.maDanhMuc || '';
+                document.getElementById('ngayGiaoDich').value = gd.ngayGiaoDich;
+                document.getElementById('moTa').value = gd.moTa || '';
+                tagList = gd.nhan || []; renderTags(); tagInput.value = '';
+                new bootstrap.Modal(document.getElementById('modalThuNhap')).show();
+            } catch (e) { ML.hienThiThongBao(e.message, 'error'); }
+        }
+
+        async function luuGiaoDich() {
+            const id = document.getElementById('giaoDichId').value;
+            const soTien = Number(document.getElementById('soTien').value);
+            const maDanhMuc = document.getElementById('maDanhMuc').value;
+            const ngayGiaoDich = document.getElementById('ngayGiaoDich').value;
+            const moTa = document.getElementById('moTa').value;
+
+            const dangGo = tagInput.value.trim();
+            if (dangGo && !tagList.includes(dangGo)) { tagList.push(dangGo); renderTags(); tagInput.value = ''; }
+
+            if (!soTien || soTien <= 0) { ML.hienThiThongBao('Số tiền phải lớn hơn 0', 'error'); return; }
+            if (!maDanhMuc) { ML.hienThiThongBao('Vui lòng chọn danh mục', 'error'); return; }
+            if (!ngayGiaoDich) { ML.hienThiThongBao('Vui lòng chọn ngày', 'error'); return; }
+
+            ML.hienLoading('Đang lưu...');
+            try {
+                const body = { soTien, maDanhMuc, ngayGiaoDich, moTa, loai: 'THU_NHAP', nhan: tagList };
+                if (id) {
+                    await ML.goiAPI('/api/giao-dich/' + id, { method: 'PUT', body });
+                    ML.hienThiThongBao('Cập nhật thành công!', 'success');
+                } else {
+                    await ML.goiAPI('/api/giao-dich', { method: 'POST', body });
+                    ML.hienThiThongBao('Thêm thu nhập thành công!', 'success');
+                }
+                bootstrap.Modal.getInstance(document.getElementById('modalThuNhap'))?.hide();
+                taiDanhSach(trangHienTai);
+            } catch (e) { ML.hienThiThongBao(e.message, 'error'); }
+            finally { ML.anLoading(); }
+        }
+
+        function xoaGiaoDich(id) {
+            ML.xacNhanXoa('Xóa thu nhập', 'Bạn có chắc chắn muốn xóa khoản thu này?', async () => {
+                try {
+                    await ML.goiAPI('/api/giao-dich/' + id, { method: 'DELETE' });
+                    ML.hienThiThongBao('Đã xóa thành công', 'success');
+                    taiDanhSach(trangHienTai);
+                } catch (e) { ML.hienThiThongBao(e.message, 'error'); }
+            });
+        }
+
+        async function xuatDuLieu(loai) {
+            const params = new URLSearchParams();
+            if (boLoc.tuNgay) params.set('tuNgay', boLoc.tuNgay);
+            if (boLoc.denNgay) params.set('denNgay', boLoc.denNgay);
+            if (boLoc.maDanhMuc) params.set('maDanhMuc', boLoc.maDanhMuc);
+            if (boLoc.soTienMin) params.set('soTienMin', boLoc.soTienMin);
+            if (boLoc.soTienMax) params.set('soTienMax', boLoc.soTienMax);
+            if (boLoc.nhan) params.set('nhan', boLoc.nhan);
+            params.set('loai', 'THU_NHAP');
+
+            const url = loai === 'pdf' ? '/api/giao-dich/export/pdf?' : '/api/giao-dich/export/excel?';
+            window.open(url + params.toString(), '_blank');
+        }
+
+        taiDanhSach();
+        taiGoiYNhan();
+        taiTagCloud();
+    </script>
+</main>
+
+</html>

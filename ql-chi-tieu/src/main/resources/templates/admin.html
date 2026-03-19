@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout/base :: layout(~{::main})}">
+<main>
+    <div class="page-header fade-in-up">
+        <h2 class="page-title">
+            <i class="fas fa-shield-alt text-gold"></i> Quản Trị Hệ Thống
+        </h2>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3">
+            <div class="card-luxury stat-card">
+                <div class="stat-label">Tổng User</div>
+                <div class="stat-value" id="tongNguoiDung" th:text="${thongKe.tongNguoiDung}">0</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card-luxury stat-card">
+                <div class="stat-label">Hoạt Động</div>
+                <div class="stat-value text-success" id="tongHoatDong" th:text="${thongKe.tongHoatDong}">0</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card-luxury stat-card">
+                <div class="stat-label">Bị Khóa</div>
+                <div class="stat-value text-danger" id="tongBiKhoa" th:text="${thongKe.tongBiKhoa}">0</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card-luxury stat-card">
+                <div class="stat-label">Tổng Giao Dịch</div>
+                <div class="stat-value" id="tongGiaoDich" th:text="${thongKe.tongGiaoDich}">0</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card-luxury fade-in-up">
+        <div class="row g-2 align-items-end mb-3">
+            <div class="col-12 col-md-6">
+                <label class="form-label-luxury">Tìm người dùng</label>
+                <input id="tuKhoa" class="form-control input-luxury" placeholder="Email hoặc họ tên" />
+            </div>
+            <div class="col-12 col-md-2">
+                <button class="btn-luxury w-100" onclick="taiNguoiDung(0)"><i
+                        class="fas fa-search me-1"></i>Lọc</button>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table-luxury">
+                <thead>
+                    <tr>
+                        <th>Email</th>
+                        <th>Họ tên</th>
+                        <th>Vai trò</th>
+                        <th>Trạng thái</th>
+                        <th>Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody id="dsNguoiDung"></tbody>
+            </table>
+        </div>
+
+        <div class="d-flex justify-content-center mt-3">
+            <ul class="pagination pagination-luxury mb-0" id="phanTrangAdmin"></ul>
+        </div>
+    </div>
+
+    <script>
+        let trang = 0;
+
+        async function taiNguoiDung(page = 0) {
+            trang = page;
+            const tuKhoa = document.getElementById('tuKhoa').value.trim();
+            const params = new URLSearchParams({ page, size: 10 });
+            if (tuKhoa) params.set('tuKhoa', tuKhoa);
+
+            const data = await ML.goiAPI('/api/admin/nguoi-dung?' + params.toString());
+            const tbody = document.getElementById('dsNguoiDung');
+
+            if (!data.content || data.content.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="text-center py-3">Không có dữ liệu</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = data.content.map(u => {
+                const biKhoa = u.trangThai === 'BI_KHOA';
+                return `<tr>
+                    <td>${u.email}</td>
+                    <td>${u.hoVaTen || '—'}</td>
+                    <td>${u.vaiTro}</td>
+                    <td>${u.trangThai}</td>
+                    <td>
+                        <button class="btn btn-sm ${biKhoa ? 'btn-outline-success' : 'btn-outline-danger'}" onclick="doiTrangThai('${u.id}', ${biKhoa})">
+                            ${biKhoa ? 'Mở khóa' : 'Khóa'}
+                        </button>
+                    </td>
+                </tr>`;
+            }).join('');
+
+            const pager = document.getElementById('phanTrangAdmin');
+            let html = '';
+            html += `<li class="page-item ${data.first ? 'disabled' : ''}"><a class="page-link" onclick="taiNguoiDung(${trang - 1})">«</a></li>`;
+            for (let i = 0; i < data.totalPages; i++) {
+                html += `<li class="page-item ${i === trang ? 'active' : ''}"><a class="page-link" onclick="taiNguoiDung(${i})">${i + 1}</a></li>`;
+            }
+            html += `<li class="page-item ${data.last ? 'disabled' : ''}"><a class="page-link" onclick="taiNguoiDung(${trang + 1})">»</a></li>`;
+            pager.innerHTML = html;
+        }
+
+        async function doiTrangThai(id, dangBiKhoa) {
+            const url = dangBiKhoa ? '/api/admin/nguoi-dung/' + id + '/mo-khoa' : '/api/admin/nguoi-dung/' + id + '/khoa';
+            await ML.goiAPI(url, { method: 'POST' });
+            ML.hienThiThongBao('Cập nhật trạng thái thành công', 'success');
+            taiNguoiDung(trang);
+            taiThongKe();
+        }
+
+        async function taiThongKe() {
+            const tk = await ML.goiAPI('/api/admin/thong-ke');
+            document.getElementById('tongNguoiDung').textContent = tk.tongNguoiDung;
+            document.getElementById('tongHoatDong').textContent = tk.tongHoatDong;
+            document.getElementById('tongBiKhoa').textContent = tk.tongBiKhoa;
+            document.getElementById('tongGiaoDich').textContent = tk.tongGiaoDich;
+        }
+
+        taiNguoiDung();
+    </script>
+</main>
+
+</html>

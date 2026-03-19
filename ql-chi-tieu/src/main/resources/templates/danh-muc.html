@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/base :: layout(~{::main})}">
+<main>
+    <div class="page-header fade-in-up">
+        <h2 class="page-title">
+            <i class="fas fa-tags text-gold"></i> Quản Lý Danh Mục
+        </h2>
+        <button class="btn-luxury" onclick="moModalThem()">
+            <i class="fas fa-plus"></i> Tạo Danh Mục
+        </button>
+    </div>
+
+    <!-- Chi Tiêu -->
+    <div class="card-luxury mb-4 fade-in-up">
+        <h6 class="fw-bold mb-3"><i class="fas fa-receipt text-danger me-2"></i>Danh Mục Chi Tiêu</h6>
+        <div class="row g-2" id="danhMucChiTieu">
+            <div class="col-12 text-center py-3"><div class="spinner-luxury"></div></div>
+        </div>
+    </div>
+
+    <!-- Thu Nhập -->
+    <div class="card-luxury fade-in-up">
+        <h6 class="fw-bold mb-3"><i class="fas fa-coins text-success me-2"></i>Danh Mục Thu Nhập</h6>
+        <div class="row g-2" id="danhMucThuNhap">
+            <div class="col-12 text-center py-3"><div class="spinner-luxury"></div></div>
+        </div>
+    </div>
+
+    <!-- Modal Tạo/Sửa -->
+    <div class="modal fade modal-luxury" id="modalDanhMuc" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold" id="tieuDeModal">Tạo Danh Mục Mới</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="formDanhMuc" novalidate>
+                        <input type="hidden" id="danhMucId"/>
+                        <div class="mb-3">
+                            <label class="form-label-luxury">Tên Danh Mục <span class="text-danger">*</span></label>
+                            <input type="text" id="ten" class="form-control input-luxury" required/>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label-luxury">Loại <span class="text-danger">*</span></label>
+                            <select id="loai" class="form-select input-luxury" required>
+                                <option value="CHI_TIEU">🧾 Chi Tiêu</option>
+                                <option value="THU_NHAP">💰 Thu Nhập</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label-luxury">Biểu Tượng</label>
+                            <div class="d-flex flex-wrap gap-2">
+                                <span th:each="bt : ${ {'😀','🍔','🚗','🏠','💊','🎓','🎮','💡','🛒','💼','💸','🎯','💹','✈️','🎁','💍','📱','💻','🏋️','🌱'}}"
+                                      class="emoji-btn"
+                                      th:text="${bt}"
+                                      style="width:40px;height:40px;display:flex;align-items:center;justify-content:center;
+                                             cursor:pointer;border:2px solid var(--mau-vien);border-radius:8px;font-size:1.2rem;
+                                             transition:all 0.2s"
+                                      onclick="chonBieuTuong(this)">
+                                </span>
+                            </div>
+                            <input type="hidden" id="bieuTuong" value="📁"/>
+                            <span style="font-size:0.8rem;color:var(--mau-chu-phu)">Đã chọn: <span id="bieuTuongHienThi">📁</span></span>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label-luxury">Màu Sắc</label>
+                            <input type="color" id="maMau" class="form-control input-luxury" value="#3B82F6"
+                                   style="height:44px;padding:4px;cursor:pointer"/>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button>
+                    <button type="button" class="btn-luxury" onclick="luuDanhMuc()">
+                        <i class="fas fa-save me-1"></i>Lưu
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    async function taiDanhSach() {
+        try {
+            const data = await ML.goiAPI('/api/danh-muc');
+            const chiTieu = data.filter(d => d.loai === 'CHI_TIEU');
+            const thuNhap = data.filter(d => d.loai === 'THU_NHAP');
+            hienThiDanhMuc('danhMucChiTieu', chiTieu);
+            hienThiDanhMuc('danhMucThuNhap', thuNhap);
+        } catch (e) { ML.hienThiThongBao(e.message, 'error'); }
+    }
+
+    function hienThiDanhMuc(containerId, data) {
+        const container = document.getElementById(containerId);
+        if (!data || data.length === 0) {
+            container.innerHTML = '<div class="col-12"><p style="color:var(--mau-chu-mo);font-size:0.875rem">Chưa có danh mục</p></div>';
+            return;
+        }
+        container.innerHTML = data.map(dm => `
+            <div class="col-6 col-sm-4 col-md-3 col-lg-2">
+                <div class="card-luxury card-luxury-sm text-center" style="cursor:default">
+                    <div style="width:48px;height:48px;background:${dm.maMau}22;border-radius:12px;
+                                display:flex;align-items:center;justify-content:center;
+                                margin:0 auto 8px;font-size:1.4rem">
+                        ${dm.bieuTuong}
+                    </div>
+                    <div style="font-size:0.8rem;font-weight:600;margin-bottom:4px;
+                                white-space:nowrap;overflow:hidden;text-overflow:ellipsis"
+                         title="${dm.ten}">${dm.ten}</div>
+                    ${dm.laDanhMucHeThong
+                        ? '<span style="font-size:0.7rem;color:var(--mau-chu-mo)">Hệ thống</span>'
+                        : `<div class="d-flex justify-content-center gap-1 mt-1">
+                            <button class="btn btn-sm" style="padding:2px 6px;background:rgba(8,145,178,0.1);color:#0891b2;border:none;border-radius:4px"
+                                    onclick="suaDanhMuc('${dm.id}')"><i class="fas fa-pen fa-xs"></i></button>
+                            <button class="btn btn-sm" style="padding:2px 6px;background:rgba(220,38,38,0.1);color:#dc2626;border:none;border-radius:4px"
+                                    onclick="xoaDanhMuc('${dm.id}','${dm.ten}')"><i class="fas fa-trash fa-xs"></i></button>
+                           </div>`
+                    }
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function chonBieuTuong(el) {
+        document.querySelectorAll('.emoji-btn').forEach(b => {
+            b.style.borderColor = 'var(--mau-vien)';
+            b.style.background = 'transparent';
+        });
+        el.style.borderColor = 'var(--mau-vang)';
+        el.style.background = 'rgba(212,175,55,0.1)';
+        document.getElementById('bieuTuong').value = el.textContent;
+        document.getElementById('bieuTuongHienThi').textContent = el.textContent;
+    }
+
+    function moModalThem() {
+        document.getElementById('tieuDeModal').textContent = 'Tạo Danh Mục Mới';
+        document.getElementById('danhMucId').value = '';
+        document.getElementById('formDanhMuc').reset();
+        document.getElementById('bieuTuong').value = '📁';
+        document.getElementById('bieuTuongHienThi').textContent = '📁';
+        document.getElementById('maMau').value = '#3B82F6';
+        new bootstrap.Modal(document.getElementById('modalDanhMuc')).show();
+    }
+
+    async function suaDanhMuc(id) {
+        try {
+            const danhSach = await ML.goiAPI('/api/danh-muc');
+            const dm = danhSach.find(d => d.id === id);
+            if (!dm) return;
+            document.getElementById('tieuDeModal').textContent = 'Sửa Danh Mục';
+            document.getElementById('danhMucId').value = id;
+            document.getElementById('ten').value = dm.ten;
+            document.getElementById('loai').value = dm.loai;
+            document.getElementById('bieuTuong').value = dm.bieuTuong;
+            document.getElementById('bieuTuongHienThi').textContent = dm.bieuTuong;
+            document.getElementById('maMau').value = dm.maMau;
+            new bootstrap.Modal(document.getElementById('modalDanhMuc')).show();
+        } catch (e) { ML.hienThiThongBao(e.message, 'error'); }
+    }
+
+    async function luuDanhMuc() {
+        const id = document.getElementById('danhMucId').value;
+        const ten = document.getElementById('ten').value;
+        const loai = document.getElementById('loai').value;
+        const bieuTuong = document.getElementById('bieuTuong').value;
+        const maMau = document.getElementById('maMau').value;
+
+        if (!ten) { ML.hienThiThongBao('Vui lòng nhập tên danh mục', 'error'); return; }
+
+        ML.hienLoading('Đang lưu...');
+        try {
+            const body = { ten, loai, bieuTuong, maMau };
+            if (id) {
+                await ML.goiAPI('/api/danh-muc/' + id, { method: 'PUT', body });
+                ML.hienThiThongBao('Cập nhật danh mục thành công!', 'success');
+            } else {
+                await ML.goiAPI('/api/danh-muc', { method: 'POST', body });
+                ML.hienThiThongBao('Tạo danh mục thành công!', 'success');
+            }
+            bootstrap.Modal.getInstance(document.getElementById('modalDanhMuc'))?.hide();
+            taiDanhSach();
+        } catch (e) { ML.hienThiThongBao(e.message, 'error'); }
+        finally { ML.anLoading(); }
+    }
+
+    function xoaDanhMuc(id, ten) {
+        ML.xacNhanXoa('Xóa danh mục', `Xóa danh mục "${ten}"? Hành động này không thể hoàn tác.`, async () => {
+            try {
+                await ML.goiAPI('/api/danh-muc/' + id, { method: 'DELETE' });
+                ML.hienThiThongBao('Đã xóa danh mục', 'success');
+                taiDanhSach();
+            } catch (e) { ML.hienThiThongBao(e.message, 'error'); }
+        });
+    }
+
+    taiDanhSach();
+    </script>
+</main>
+</html>

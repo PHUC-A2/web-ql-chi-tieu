@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Xác Thực Email | MoneyLux</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet"/>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet"/>
+    <link rel="stylesheet" th:href="@{/css/luxury.css}"/>
+</head>
+<body>
+<div class="auth-wrapper">
+    <div class="auth-card fade-in-up" style="max-width:420px">
+        <div class="text-center mb-4">
+            <div style="width:72px;height:72px;background:linear-gradient(135deg,#0891b2,#0e7490);border-radius:20px;
+                        display:flex;align-items:center;justify-content:center;margin:0 auto 1rem;font-size:2rem;">
+                📧
+            </div>
+            <div class="auth-logo">Xác Thực Email</div>
+            <p class="auth-subtitle">Nhập mã 6 chữ số đã được gửi tới<br/>
+                <strong th:text="${email}" style="color:var(--mau-vang)">email@example.com</strong>
+            </p>
+        </div>
+
+        <!-- OTP Input -->
+        <div class="otp-inputs mb-4">
+            <input type="text" class="otp-input" maxlength="1" inputmode="numeric" pattern="[0-9]"/>
+            <input type="text" class="otp-input" maxlength="1" inputmode="numeric" pattern="[0-9]"/>
+            <input type="text" class="otp-input" maxlength="1" inputmode="numeric" pattern="[0-9]"/>
+            <input type="text" class="otp-input" maxlength="1" inputmode="numeric" pattern="[0-9]"/>
+            <input type="text" class="otp-input" maxlength="1" inputmode="numeric" pattern="[0-9]"/>
+            <input type="text" class="otp-input" maxlength="1" inputmode="numeric" pattern="[0-9]"/>
+        </div>
+
+        <!-- Đếm ngược -->
+        <div class="text-center mb-3">
+            <span id="demNguoc" style="font-size:0.875rem;color:var(--mau-chu-phu)">
+                Mã hết hạn sau <strong id="thoiGian" style="color:var(--mau-vang)">10:00</strong>
+            </span>
+        </div>
+
+        <div id="thongBaoLoi" class="alert alert-danger rounded-3 py-2 mb-3 d-none" style="font-size:0.875rem"></div>
+        <div id="thongBaoOK" class="alert alert-success rounded-3 py-2 mb-3 d-none" style="font-size:0.875rem"></div>
+
+        <button id="btnXacThuc" class="btn-luxury w-100 justify-content-center mb-3" onclick="xacThucOTP()">
+            <i class="fas fa-check-circle"></i> Xác Thực
+        </button>
+
+        <div class="text-center">
+            <span style="font-size:0.875rem;color:var(--mau-chu-phu)">Không nhận được mã?</span>
+            <button id="btnGuiLai" onclick="guiLaiOTP()"
+                    style="background:none;border:none;color:var(--mau-vang);font-weight:600;
+                           font-size:0.875rem;cursor:pointer;padding:0 0.25rem">
+                Gửi lại
+            </button>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script th:src="@{/js/main.js}"></script>
+<script th:inline="javascript">
+const savedTheme = localStorage.getItem('moneylux-theme') || 'light';
+document.documentElement.setAttribute('data-theme', savedTheme);
+
+const emailNguoiDung = /*[[${email}]]*/ '';
+const otpInputs = document.querySelectorAll('.otp-input');
+
+// Xử lý nhập OTP
+otpInputs.forEach((input, index) => {
+    input.addEventListener('input', (e) => {
+        const val = e.target.value.replace(/\D/g, '');
+        e.target.value = val;
+        if (val && index < otpInputs.length - 1) otpInputs[index + 1].focus();
+        if (layMaOTP().length === 6) xacThucOTP();
+    });
+    input.addEventListener('keydown', (e) => {
+        if (e.key === 'Backspace' && !e.target.value && index > 0) otpInputs[index - 1].focus();
+    });
+    input.addEventListener('paste', (e) => {
+        e.preventDefault();
+        const text = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
+        text.split('').forEach((ch, i) => { if (otpInputs[i]) otpInputs[i].value = ch; });
+        if (text.length === 6) xacThucOTP();
+    });
+});
+otpInputs[0].focus();
+
+function layMaOTP() {
+    return Array.from(otpInputs).map(i => i.value).join('');
+}
+
+// Đếm ngược 10 phút
+let giayConLai = 600;
+const timerEl = document.getElementById('thoiGian');
+const timer = setInterval(() => {
+    giayConLai--;
+    const phut = Math.floor(giayConLai / 60).toString().padStart(2, '0');
+    const giay = (giayConLai % 60).toString().padStart(2, '0');
+    timerEl.textContent = `${phut}:${giay}`;
+    if (giayConLai <= 0) {
+        clearInterval(timer);
+        document.getElementById('demNguoc').innerHTML = '<span style="color:var(--mau-loi)">Mã đã hết hạn. Vui lòng gửi lại.</span>';
+    }
+}, 1000);
+
+async function xacThucOTP() {
+    const maOTP = layMaOTP();
+    if (maOTP.length !== 6) {
+        hienLoi('Vui lòng nhập đủ 6 chữ số'); return;
+    }
+    const btn = document.getElementById('btnXacThuc');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-luxury me-2"></span> Đang xác thực...';
+
+    try {
+        const res = await fetch('/auth/verify-otp', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: emailNguoiDung, maOTP }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.loi || 'Xác thực thất bại');
+
+        document.getElementById('thongBaoOK').textContent = '✅ Xác thực thành công! Đang chuyển hướng...';
+        document.getElementById('thongBaoOK').classList.remove('d-none');
+        clearInterval(timer);
+        setTimeout(() => window.location.href = '/dashboard', 1200);
+    } catch (err) {
+        hienLoi(err.message);
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-check-circle"></i> Xác Thực';
+    }
+}
+
+async function guiLaiOTP() {
+    const btn = document.getElementById('btnGuiLai');
+    btn.disabled = true;
+    try {
+        const res = await fetch('/auth/resend-otp', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: emailNguoiDung }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.loi);
+        document.getElementById('thongBaoOK').textContent = '📧 Đã gửi lại mã OTP. Kiểm tra email của bạn.';
+        document.getElementById('thongBaoOK').classList.remove('d-none');
+        document.getElementById('thongBaoLoi').classList.add('d-none');
+        // Reset timer
+        giayConLai = 600;
+        otpInputs.forEach(i => i.value = '');
+        otpInputs[0].focus();
+        setTimeout(() => btn.disabled = false, 30000);
+    } catch (err) {
+        hienLoi(err.message);
+        btn.disabled = false;
+    }
+}
+
+function hienLoi(msg) {
+    const el = document.getElementById('thongBaoLoi');
+    el.textContent = msg;
+    el.classList.remove('d-none');
+    document.getElementById('thongBaoOK').classList.add('d-none');
+}
+</script>
+</body>
+</html>

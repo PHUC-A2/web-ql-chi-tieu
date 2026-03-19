@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/base :: layout(~{::main})}">
+<main>
+    <!-- Page Header -->
+    <div class="page-header fade-in-up">
+        <h2 class="page-title">
+            <i class="fas fa-chart-line text-gold"></i>
+            Tổng Quan Tài Chính
+        </h2>
+        <select id="kyBaoCao" class="form-select" style="width:auto;min-width:140px" onchange="taiLaiDashboard()">
+            <option value="THANG_NAY">Tháng này</option>
+            <option value="THANG_TRUOC">Tháng trước</option>
+            <option value="3_THANG">3 tháng qua</option>
+            <option value="NAM_NAY">Năm nay</option>
+        </select>
+    </div>
+
+    <!-- Stat Cards -->
+    <div class="row g-3 mb-4">
+        <!-- Tổng Thu -->
+        <div class="col-6 col-md-3 fade-in-up fade-in-up-delay-1">
+            <div class="card-luxury stat-card">
+                <div class="stat-icon" style="background:rgba(5,150,105,0.12)">💰</div>
+                <div class="stat-label">Tổng Thu</div>
+                <div class="stat-value text-success" id="tongThu"
+                     th:text="${#numbers.formatInteger(tongQuan.tongThu, 1, 'COMMA')}">0</div>
+                <div class="stat-change mt-1" id="phanTramThu">
+                    <span th:if="${tongQuan.soSanhThangTruoc.phanTramThu >= 0}" class="text-success">
+                        <i class="fas fa-arrow-up"></i>
+                        <span th:text="${tongQuan.soSanhThangTruoc.phanTramThu}">0</span>%
+                    </span>
+                    <span th:if="${tongQuan.soSanhThangTruoc.phanTramThu < 0}" class="text-danger">
+                        <i class="fas fa-arrow-down"></i>
+                        <span th:text="${-tongQuan.soSanhThangTruoc.phanTramThu}">0</span>%
+                    </span>
+                    <span style="color:var(--mau-chu-mo);font-weight:400"> vs tháng trước</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tổng Chi -->
+        <div class="col-6 col-md-3 fade-in-up fade-in-up-delay-2">
+            <div class="card-luxury stat-card">
+                <div class="stat-icon" style="background:rgba(220,38,38,0.12)">💸</div>
+                <div class="stat-label">Tổng Chi</div>
+                <div class="stat-value text-danger" id="tongChi"
+                     th:text="${#numbers.formatInteger(tongQuan.tongChi, 1, 'COMMA')}">0</div>
+                <div class="stat-change mt-1" id="phanTramChi">
+                    <span th:if="${tongQuan.soSanhThangTruoc.phanTramChi <= 0}" class="text-success">
+                        <i class="fas fa-arrow-down"></i>
+                        <span th:text="${-tongQuan.soSanhThangTruoc.phanTramChi}">0</span>%
+                    </span>
+                    <span th:if="${tongQuan.soSanhThangTruoc.phanTramChi > 0}" class="text-danger">
+                        <i class="fas fa-arrow-up"></i>
+                        <span th:text="${tongQuan.soSanhThangTruoc.phanTramChi}">0</span>%
+                    </span>
+                    <span style="color:var(--mau-chu-mo);font-weight:400"> vs tháng trước</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Số Dư -->
+        <div class="col-6 col-md-3 fade-in-up fade-in-up-delay-3">
+            <div class="card-luxury stat-card">
+                <div class="stat-icon" style="background:rgba(8,145,178,0.12)">🏦</div>
+                <div class="stat-label">Số Dư</div>
+                <div class="stat-value" id="soDu"
+                     th:classappend="${tongQuan.soDu >= 0} ? 'text-primary' : 'text-danger'"
+                     th:text="${#numbers.formatInteger(tongQuan.soDu, 1, 'COMMA')}">0</div>
+                <div class="stat-change mt-1" style="color:var(--mau-chu-mo)">Thu - Chi</div>
+            </div>
+        </div>
+
+        <!-- Tiết Kiệm -->
+        <div class="col-6 col-md-3 fade-in-up fade-in-up-delay-4">
+            <div class="card-luxury stat-card">
+                <div class="stat-icon" style="background:rgba(212,175,55,0.15)">🎯</div>
+                <div class="stat-label">Tiết Kiệm</div>
+                <div class="stat-value text-gold" id="tyLeTietKiem">
+                    <span th:text="${tongQuan.tyLeTietKiem}">0</span>%
+                </div>
+                <div class="stat-change mt-1" style="color:var(--mau-chu-mo)">Tỷ lệ tháng này</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts + Top Chi -->
+    <div class="row g-3 mb-4">
+        <!-- Biểu đồ -->
+        <div class="col-12 col-lg-8 fade-in-up">
+            <div class="card-luxury">
+                <h6 class="fw-bold mb-3">
+                    <i class="fas fa-chart-area text-gold me-2"></i>Thu Chi 7 Ngày Gần Nhất
+                </h6>
+                <div class="chart-container">
+                    <canvas id="chartThuChi"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Top Chi Tiêu -->
+        <div class="col-12 col-lg-4 fade-in-up">
+            <div class="card-luxury h-100">
+                <h6 class="fw-bold mb-3">
+                    <i class="fas fa-fire text-danger me-2"></i>Top Chi Tiêu
+                </h6>
+                <div id="topChiTieu">
+                    <div th:each="item, stat : ${tongQuan.topChiTieu}" class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span style="font-size:0.875rem;font-weight:500">
+                                <span th:text="${item.bieuTuong}">📁</span>
+                                <span th:text="${item.tenDanhMuc}">Danh mục</span>
+                            </span>
+                            <strong class="so-tien" style="font-size:0.875rem"
+                                    th:text="${#numbers.formatInteger(item.tongTien, 1, 'COMMA')}">0</strong>
+                        </div>
+                        <div class="progress-luxury">
+                            <div class="progress-bar"
+                                 th:style="'width:' + ${item.phanTram} + '%;background:' + ${item.maMau}"></div>
+                        </div>
+                        <div class="d-flex justify-content-end">
+                            <span style="font-size:0.72rem;color:var(--mau-chu-mo)"
+                                  th:text="${item.phanTram} + '%'">0%</span>
+                        </div>
+                    </div>
+                    <div th:if="${#lists.isEmpty(tongQuan.topChiTieu)}" class="empty-state py-3">
+                        <p class="mb-0" style="font-size:0.85rem">Chưa có dữ liệu chi tiêu</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Giao Dịch Gần Đây -->
+    <div class="card-luxury fade-in-up">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h6 class="fw-bold mb-0">
+                <i class="fas fa-history text-gold me-2"></i>Giao Dịch Gần Đây
+            </h6>
+            <div class="d-flex gap-2">
+                <a href="/chi-tieu" class="btn btn-sm btn-outline-danger" style="font-size:0.8rem">
+                    <i class="fas fa-plus me-1"></i>Chi tiêu
+                </a>
+                <a href="/thu-nhap" class="btn btn-sm btn-outline-success" style="font-size:0.8rem">
+                    <i class="fas fa-plus me-1"></i>Thu nhập
+                </a>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table-luxury">
+                <thead>
+                <tr>
+                    <th>Ngày</th>
+                    <th>Danh Mục</th>
+                    <th class="d-none d-md-table-cell">Mô Tả</th>
+                    <th class="text-end">Số Tiền</th>
+                    <th class="text-center d-none d-md-table-cell">Thao Tác</th>
+                </tr>
+                </thead>
+                <tbody id="danhSachGiaoDich">
+                <tr>
+                    <td colspan="5" class="text-center py-4">
+                        <div class="spinner-luxury"></div>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="text-center mt-3">
+            <a href="/chi-tieu" class="text-decoration-none" style="font-size:0.875rem;color:var(--mau-vang);font-weight:600">
+                Xem tất cả giao dịch <i class="fas fa-arrow-right ms-1"></i>
+            </a>
+        </div>
+    </div>
+
+    <!-- JavaScript -->
+    <script th:inline="javascript">
+    const bieuDoData = /*[[${tongQuan.bieuDoThuChi}]]*/ [];
+
+    // ── Vẽ biểu đồ ──
+    let chartInstance = null;
+    function veChart(data) {
+        const ctx = document.getElementById('chartThuChi').getContext('2d');
+        if (chartInstance) chartInstance.destroy();
+        chartInstance = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: data.map(d => d.nhan),
+                datasets: [
+                    {
+                        label: 'Thu Nhập',
+                        data: data.map(d => d.thu),
+                        borderColor: '#059669',
+                        backgroundColor: 'rgba(5,150,105,0.08)',
+                        tension: 0.4,
+                        fill: true,
+                        pointBackgroundColor: '#059669',
+                        pointRadius: 5,
+                        pointHoverRadius: 7,
+                        borderWidth: 2.5,
+                    },
+                    {
+                        label: 'Chi Tiêu',
+                        data: data.map(d => d.chi),
+                        borderColor: '#dc2626',
+                        backgroundColor: 'rgba(220,38,38,0.08)',
+                        tension: 0.4,
+                        fill: true,
+                        pointBackgroundColor: '#dc2626',
+                        pointRadius: 5,
+                        pointHoverRadius: 7,
+                        borderWidth: 2.5,
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'top', labels: { usePointStyle: true, font: { size: 12 }, color: 'var(--mau-chu-phu)' } },
+                    tooltip: {
+                        callbacks: {
+                            label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y.toLocaleString('vi-VN')} ₫`
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        grid: { color: 'rgba(0,0,0,0.05)' },
+                        ticks: {
+                            color: 'var(--mau-chu-phu)',
+                            callback: v => v >= 1000000 ? (v/1000000).toFixed(1)+'M' : v.toLocaleString('vi-VN')
+                        }
+                    },
+                    x: { grid: { display: false }, ticks: { color: 'var(--mau-chu-phu)' } }
+                }
+            }
+        });
+    }
+    veChart(bieuDoData);
+
+    // ── Load giao dịch gần đây ──
+    async function taiGiaoDich() {
+        try {
+            const res = await fetch('/api/giao-dich?page=0&size=10');
+            const data = await res.json();
+            const tbody = document.getElementById('danhSachGiaoDich');
+            if (!data.content || data.content.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="text-center py-4 empty-state">
+                    <div class="empty-state-icon">📋</div>
+                    <p>Chưa có giao dịch nào</p></td></tr>`;
+                return;
+            }
+            tbody.innerHTML = data.content.map(gd => {
+                const isT = gd.loai === 'THU_NHAP';
+                const ngay = new Date(gd.ngayGiaoDich).toLocaleDateString('vi-VN');
+                const soTien = Math.abs(gd.soTien).toLocaleString('vi-VN');
+                return `<tr>
+                    <td style="font-size:0.85rem;white-space:nowrap">${ngay}</td>
+                    <td>
+                        <span style="background:${gd.maMauDanhMuc}22;padding:4px 8px;border-radius:8px;font-size:0.82rem;font-weight:500">
+                            ${gd.bieuTuongDanhMuc} ${gd.tenDanhMuc}
+                        </span>
+                    </td>
+                    <td class="d-none d-md-table-cell" style="font-size:0.85rem;color:var(--mau-chu-phu)">
+                        ${gd.moTa || '<span style="color:var(--mau-chu-mo)">—</span>'}
+                    </td>
+                    <td class="text-end">
+                        <span class="so-tien fw-bold ${isT ? 'amount-thu' : 'amount-chi'}">
+                            ${isT ? '+' : '-'}${soTien} ₫
+                        </span>
+                    </td>
+                    <td class="text-center d-none d-md-table-cell">
+                        <button class="btn btn-sm" style="background:rgba(220,38,38,0.1);color:#dc2626;border:none;border-radius:6px"
+                                onclick="xoaGiaoDich('${gd.id}')">
+                            <i class="fas fa-trash fa-xs"></i>
+                        </button>
+                    </td>
+                </tr>`;
+            }).join('');
+        } catch (e) {
+            console.error(e);
+        }
+    }
+    taiGiaoDich();
+
+    async function xoaGiaoDich(id) {
+        xacNhanXoa('Xóa giao dịch', 'Bạn có chắc muốn xóa giao dịch này?', async () => {
+            try {
+                await goiAPI('/api/giao-dich/' + id, { method: 'DELETE' });
+                hienThiThongBao('Đã xóa giao dịch', 'success');
+                taiGiaoDich();
+            } catch(e) { hienThiThongBao(e.message, 'error'); }
+        });
+    }
+
+    // ── Tải lại dashboard theo kỳ ──
+    async function taiLaiDashboard() {
+        const ky = document.getElementById('kyBaoCao').value;
+        try {
+            const data = await goiAPI('/api/dashboard/tong-quan?kyBaoCao=' + ky);
+            document.getElementById('tongThu').textContent = Math.round(data.tongThu).toLocaleString('vi-VN');
+            document.getElementById('tongChi').textContent = Math.round(data.tongChi).toLocaleString('vi-VN');
+            document.getElementById('soDu').textContent = Math.round(data.soDu).toLocaleString('vi-VN');
+            document.getElementById('soDu').className = 'stat-value ' + (data.soDu >= 0 ? 'text-primary' : 'text-danger');
+            document.getElementById('tyLeTietKiem').innerHTML = `<span>${data.tyLeTietKiem}</span>%`;
+            veChart(data.bieuDoThuChi);
+        } catch(e) { hienThiThongBao(e.message, 'error'); }
+    }
+    </script>
+</main>
+</html>

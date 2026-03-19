@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/base :: layout(~{::main})}">
+<main>
+    <!-- Page Header -->
+    <div class="page-header fade-in-up">
+        <h2 class="page-title">
+            <i class="fas fa-bullseye text-gold"></i> Mục Tiêu Tiết Kiệm
+        </h2>
+        <button class="btn-luxury btn-gold" onclick="moModalThem()">
+            <i class="fas fa-plus"></i> Tạo Mục Tiêu
+        </button>
+    </div>
+
+    <!-- Danh sách mục tiêu -->
+    <div id="danhSachMucTieu" class="row g-3 fade-in-up">
+        <div class="col-12 text-center py-5"><div class="spinner-luxury"></div></div>
+    </div>
+
+    <!-- Modal Tạo/Sửa Mục Tiêu -->
+    <div class="modal fade modal-luxury" id="modalMucTieu" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold" id="tieuDeModal">Tạo Mục Tiêu Mới</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="formMucTieu" novalidate>
+                        <input type="hidden" id="mucTieuId"/>
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <label class="form-label-luxury">Tên Mục Tiêu <span class="text-danger">*</span></label>
+                                <input type="text" id="ten" class="form-control input-luxury"
+                                       placeholder="VD: Mua xe máy, Du lịch..." required/>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label-luxury">Mô Tả</label>
+                                <textarea id="moTa" class="form-control input-luxury" rows="2"
+                                          placeholder="Mô tả chi tiết về mục tiêu..."></textarea>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label-luxury">Số Tiền Mục Tiêu (₫) <span class="text-danger">*</span></label>
+                                <input type="number" id="soTienMucTieu" class="form-control input-luxury"
+                                       placeholder="0" min="10000" required/>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label-luxury">Số Tiền Hiện Tại (₫)</label>
+                                <input type="number" id="soTienHienTai" class="form-control input-luxury"
+                                       placeholder="0" min="0"/>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label-luxury">Ngày Bắt Đầu <span class="text-danger">*</span></label>
+                                <input type="date" id="ngayBatDau" class="form-control input-luxury" required/>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label-luxury">Ngày Kết Thúc <span class="text-danger">*</span></label>
+                                <input type="date" id="ngayKetThuc" class="form-control input-luxury" required/>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label-luxury">Biểu Tượng</label>
+                                <select id="bieuTuong" class="form-select input-luxury">
+                                    <option value="🎯">🎯 Mục tiêu</option>
+                                    <option value="🏠">🏠 Nhà ở</option>
+                                    <option value="🚗">🚗 Xe cộ</option>
+                                    <option value="✈️">✈️ Du lịch</option>
+                                    <option value="📱">📱 Điện thoại</option>
+                                    <option value="💻">💻 Laptop</option>
+                                    <option value="💍">💍 Trang sức</option>
+                                    <option value="🎓">🎓 Học phí</option>
+                                    <option value="💊">💊 Y tế</option>
+                                    <option value="🐾">🐾 Thú cưng</option>
+                                    <option value="🌱">🌱 Khác</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label-luxury">Màu Sắc</label>
+                                <input type="color" id="maMau" class="form-control input-luxury" value="#10B981"
+                                       style="height:44px;padding:4px;cursor:pointer"/>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button>
+                    <button type="button" class="btn-luxury btn-gold" onclick="luuMucTieu()">
+                        <i class="fas fa-save me-1"></i>Lưu Mục Tiêu
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Cập Nhật Tiền -->
+    <div class="modal fade modal-luxury" id="modalCapNhatTien" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered modal-sm">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">Cập Nhật Số Tiền</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="capNhatId"/>
+                    <label class="form-label-luxury">Số Tiền Hiện Tại (₫)</label>
+                    <input type="number" id="soTienCapNhat" class="form-control input-luxury" min="0"/>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button>
+                    <button type="button" class="btn-luxury" onclick="luuCapNhatTien()">Cập Nhật</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    async function taiDanhSach() {
+        try {
+            const data = await ML.goiAPI('/api/muc-tieu');
+            hienThiDanhSach(data);
+        } catch (e) { ML.hienThiThongBao(e.message, 'error'); }
+    }
+
+    function hienThiDanhSach(data) {
+        const container = document.getElementById('danhSachMucTieu');
+        if (!data || data.length === 0) {
+            container.innerHTML = `<div class="col-12">
+                <div class="card-luxury empty-state">
+                    <div class="empty-state-icon">🎯</div>
+                    <h5>Chưa có mục tiêu nào</h5>
+                    <p>Tạo mục tiêu tiết kiệm để theo dõi tài chính hiệu quả hơn</p>
+                    <button class="btn-luxury mt-3" onclick="moModalThem()">
+                        <i class="fas fa-plus me-2"></i>Tạo Mục Tiêu Đầu Tiên
+                    </button>
+                </div>
+            </div>`;
+            return;
+        }
+
+        container.innerHTML = data.map(mt => {
+            const phanTram = mt.soTienMucTieu > 0
+                ? Math.min(100, Math.round((mt.soTienHienTai / mt.soTienMucTieu) * 100)) : 0;
+            const soNgay = ML.tinhSoNgayConLai(mt.ngayKetThuc);
+            const isHoanThanh = mt.trangThai === 'HOAN_THANH';
+            const isDaHuy = mt.trangThai === 'DA_HUY';
+
+            const trangThaiHtml = isHoanThanh
+                ? `<span class="badge-thu"><i class="fas fa-check me-1"></i>Hoàn thành</span>`
+                : isDaHuy
+                ? `<span style="background:rgba(100,116,139,0.12);color:#64748b;padding:3px 10px;border-radius:99px;font-size:0.75rem">Đã hủy</span>`
+                : soNgay < 0
+                ? `<span class="badge-chi"><i class="fas fa-clock me-1"></i>Quá hạn</span>`
+                : `<span style="background:rgba(8,145,178,0.12);color:#0891b2;padding:3px 10px;border-radius:99px;font-size:0.75rem">
+                    <i class="fas fa-clock me-1"></i>${soNgay} ngày còn lại</span>`;
+
+            return `<div class="col-12 col-md-6 col-xl-4">
+                <div class="mt-card">
+                    <div class="mt-header">
+                        <div class="mt-icon" style="background:${mt.maMau}22;color:${mt.maMau}">
+                            ${mt.bieuTuong}
+                        </div>
+                        <div style="flex:1;min-width:0">
+                            <div style="font-weight:700;font-size:1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"
+                                 title="${mt.ten}">${mt.ten}</div>
+                            <div style="font-size:0.78rem;color:var(--mau-chu-phu)">${mt.moTa || ''}</div>
+                        </div>
+                        <div class="dropdown">
+                            <button class="btn btn-sm" data-bs-toggle="dropdown"
+                                    style="background:none;border:none;color:var(--mau-chu-phu)">
+                                <i class="fas fa-ellipsis-v"></i>
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end">
+                                <li><a class="dropdown-item" onclick="moCapNhatTien('${mt.id}', ${mt.soTienHienTai})">
+                                    <i class="fas fa-edit fa-fw me-2"></i>Cập nhật tiền</a></li>
+                                <li><a class="dropdown-item" onclick="suaMucTieu('${mt.id}')">
+                                    <i class="fas fa-pen fa-fw me-2"></i>Sửa mục tiêu</a></li>
+                                ${!isHoanThanh ? `<li><a class="dropdown-item" onclick="danhDauHoanThanh('${mt.id}')">
+                                    <i class="fas fa-check fa-fw me-2"></i>Đánh dấu hoàn thành</a></li>` : ''}
+                                <li><hr class="dropdown-divider"/></li>
+                                <li><a class="dropdown-item text-danger" onclick="xoaMucTieu('${mt.id}')">
+                                    <i class="fas fa-trash fa-fw me-2"></i>Xóa mục tiêu</a></li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- Progress -->
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span style="font-size:0.8rem;color:var(--mau-chu-phu)">Tiến độ</span>
+                        <span style="font-size:0.85rem;font-weight:700;color:${mt.maMau}">${phanTram}%</span>
+                    </div>
+                    <div class="progress-luxury mb-2">
+                        <div class="progress-bar" style="width:${phanTram}%;background:${mt.maMau}"></div>
+                    </div>
+                    <div class="d-flex justify-content-between" style="font-size:0.8rem">
+                        <span class="so-tien" style="color:var(--mau-chu)">${mt.soTienHienTai.toLocaleString('vi-VN')} ₫</span>
+                        <span style="color:var(--mau-chu-phu)">/ ${mt.soTienMucTieu.toLocaleString('vi-VN')} ₫</span>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center mt-3 pt-3"
+                         style="border-top:1px solid var(--mau-vien)">
+                        ${trangThaiHtml}
+                        <span style="font-size:0.78rem;color:var(--mau-chu-mo)">
+                            ${ML.dinhDangNgay(mt.ngayBatDau)} → ${ML.dinhDangNgay(mt.ngayKetThuc)}
+                        </span>
+                    </div>
+                </div>
+            </div>`;
+        }).join('');
+    }
+
+    function moModalThem() {
+        document.getElementById('tieuDeModal').textContent = 'Tạo Mục Tiêu Mới';
+        document.getElementById('mucTieuId').value = '';
+        document.getElementById('formMucTieu').reset();
+        document.getElementById('maMau').value = '#10B981';
+        ML.datNgayHomNay('ngayBatDau');
+        new bootstrap.Modal(document.getElementById('modalMucTieu')).show();
+    }
+
+    async function suaMucTieu(id) {
+        try {
+            const mt = await ML.goiAPI('/api/muc-tieu/' + id);
+            document.getElementById('tieuDeModal').textContent = 'Sửa Mục Tiêu';
+            document.getElementById('mucTieuId').value = id;
+            document.getElementById('ten').value = mt.ten;
+            document.getElementById('moTa').value = mt.moTa || '';
+            document.getElementById('soTienMucTieu').value = mt.soTienMucTieu;
+            document.getElementById('soTienHienTai').value = mt.soTienHienTai;
+            document.getElementById('ngayBatDau').value = mt.ngayBatDau;
+            document.getElementById('ngayKetThuc').value = mt.ngayKetThuc;
+            document.getElementById('bieuTuong').value = mt.bieuTuong;
+            document.getElementById('maMau').value = mt.maMau;
+            new bootstrap.Modal(document.getElementById('modalMucTieu')).show();
+        } catch (e) { ML.hienThiThongBao(e.message, 'error'); }
+    }
+
+    async function luuMucTieu() {
+        const id = document.getElementById('mucTieuId').value;
+        const ten = document.getElementById('ten').value;
+        const soTienMucTieu = Number(document.getElementById('soTienMucTieu').value);
+        const ngayBatDau = document.getElementById('ngayBatDau').value;
+        const ngayKetThuc = document.getElementById('ngayKetThuc').value;
+
+        if (!ten) { ML.hienThiThongBao('Vui lòng nhập tên mục tiêu', 'error'); return; }
+        if (!soTienMucTieu || soTienMucTieu <= 0) { ML.hienThiThongBao('Số tiền phải lớn hơn 0', 'error'); return; }
+        if (!ngayBatDau || !ngayKetThuc) { ML.hienThiThongBao('Vui lòng chọn ngày', 'error'); return; }
+        if (ngayKetThuc < ngayBatDau) { ML.hienThiThongBao('Ngày kết thúc phải sau ngày bắt đầu', 'error'); return; }
+
+        const body = {
+            ten, moTa: document.getElementById('moTa').value,
+            soTienMucTieu,
+            soTienHienTai: Number(document.getElementById('soTienHienTai').value) || 0,
+            ngayBatDau, ngayKetThuc,
+            bieuTuong: document.getElementById('bieuTuong').value,
+            maMau: document.getElementById('maMau').value,
+        };
+
+        ML.hienLoading('Đang lưu...');
+        try {
+            if (id) {
+                await ML.goiAPI('/api/muc-tieu/' + id, { method: 'PUT', body });
+                ML.hienThiThongBao('Cập nhật mục tiêu thành công!', 'success');
+            } else {
+                await ML.goiAPI('/api/muc-tieu', { method: 'POST', body });
+                ML.hienThiThongBao('Tạo mục tiêu thành công!', 'success');
+            }
+            bootstrap.Modal.getInstance(document.getElementById('modalMucTieu'))?.hide();
+            taiDanhSach();
+        } catch (e) { ML.hienThiThongBao(e.message, 'error'); }
+        finally { ML.anLoading(); }
+    }
+
+    function moCapNhatTien(id, soTienHienTai) {
+        document.getElementById('capNhatId').value = id;
+        document.getElementById('soTienCapNhat').value = soTienHienTai;
+        new bootstrap.Modal(document.getElementById('modalCapNhatTien')).show();
+    }
+
+    async function luuCapNhatTien() {
+        const id = document.getElementById('capNhatId').value;
+        const soTienHienTai = Number(document.getElementById('soTienCapNhat').value);
+        try {
+            await ML.goiAPI('/api/muc-tieu/' + id + '/so-tien', {
+                method: 'PATCH', body: { soTienHienTai }
+            });
+            ML.hienThiThongBao('Cập nhật thành công!', 'success');
+            bootstrap.Modal.getInstance(document.getElementById('modalCapNhatTien'))?.hide();
+            taiDanhSach();
+        } catch (e) { ML.hienThiThongBao(e.message, 'error'); }
+    }
+
+    async function danhDauHoanThanh(id) {
+        try {
+            await ML.goiAPI('/api/muc-tieu/' + id + '/hoan-thanh', { method: 'PATCH' });
+            ML.hienThiThongBao('🎉 Chúc mừng! Bạn đã hoàn thành mục tiêu!', 'success');
+            taiDanhSach();
+        } catch (e) { ML.hienThiThongBao(e.message, 'error'); }
+    }
+
+    function xoaMucTieu(id) {
+        ML.xacNhanXoa('Xóa mục tiêu', 'Bạn có chắc chắn muốn xóa mục tiêu này?', async () => {
+            try {
+                await ML.goiAPI('/api/muc-tieu/' + id, { method: 'DELETE' });
+                ML.hienThiThongBao('Đã xóa mục tiêu', 'success');
+                taiDanhSach();
+            } catch (e) { ML.hienThiThongBao(e.message, 'error'); }
+        });
+    }
+
+    taiDanhSach();
+    </script>
+</main>
+</html>
