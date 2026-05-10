@@ -3,6 +3,7 @@ package com.example.ql_chi_tieu.controller;
 import com.example.ql_chi_tieu.dto.BoLocGiaoDich;
 import com.example.ql_chi_tieu.dto.GiaoDichRequest;
 import com.example.ql_chi_tieu.dto.GiaoDichResponse;
+import com.example.ql_chi_tieu.dto.KetQuaImportExcelResponse;
 import com.example.ql_chi_tieu.dto.ThongKeNhanResponse;
 import com.example.ql_chi_tieu.entity.DanhMuc;
 import com.example.ql_chi_tieu.entity.LoaiGiaoDich;
@@ -22,6 +23,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.Map;
@@ -187,6 +189,32 @@ public class GiaoDichController {
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=giao-dich.pdf")
                 .contentType(MediaType.APPLICATION_PDF)
+                .body(data);
+    }
+
+    @PostMapping(value = "/api/giao-dich/import/excel", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseBody
+    public ResponseEntity<?> nhapExcel(
+            @RequestParam("tep") MultipartFile tep,
+            @RequestParam(required = false) LoaiGiaoDich loaiMacDinh) {
+        try {
+            NguoiDung nguoiDung = LayNguoiDungHienTai.lay();
+            KetQuaImportExcelResponse ketQua = dichVuXuatDuLieu.nhapExcel(nguoiDung.getId(), tep, loaiMacDinh);
+            return ResponseEntity.ok(ketQua);
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("loi", e.getMessage()));
+        }
+    }
+
+    @GetMapping("/api/giao-dich/import/template")
+    @ResponseBody
+    public ResponseEntity<byte[]> taiMauImportExcel(@RequestParam(required = false) LoaiGiaoDich loaiMacDinh) {
+        NguoiDung nguoiDung = LayNguoiDungHienTai.lay();
+        byte[] data = dichVuXuatDuLieu.xuatMauNhapExcel(nguoiDung.getId(), loaiMacDinh);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=mau-import-giao-dich.xlsx")
+                .contentType(
+                        MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
                 .body(data);
     }
 

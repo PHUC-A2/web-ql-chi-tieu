@@ -7,6 +7,14 @@
             <i class="fas fa-receipt text-danger"></i> Quản Lý Chi Tiêu
         </h2>
         <div class="d-flex flex-wrap gap-2">
+            <input type="file" id="fileImportExcel" accept=".xlsx,.xls" style="display:none"
+                onchange="nhapExcel(this)" />
+            <button class="btn btn-outline-info" onclick="taiMauImportExcel()">
+                <i class="fas fa-download me-1"></i>Mẫu Import
+            </button>
+            <button class="btn btn-outline-primary" onclick="document.getElementById('fileImportExcel').click()">
+                <i class="fas fa-file-import me-1"></i>Import Excel
+            </button>
             <button class="btn btn-outline-success" onclick="xuatDuLieu('excel')">
                 <i class="fas fa-file-excel me-1"></i>Excel
             </button>
@@ -395,6 +403,53 @@
 
             const url = loai === 'pdf' ? '/api/giao-dich/export/pdf?' : '/api/giao-dich/export/excel?';
             window.open(url + params.toString(), '_blank');
+        }
+
+        async function nhapExcel(input) {
+            const file = input.files && input.files[0];
+            if (!file) return;
+
+            const formData = new FormData();
+            formData.append('tep', file);
+            formData.append('loaiMacDinh', 'CHI_TIEU');
+
+            ML.hienLoading('Đang kiểm tra và import dữ liệu...');
+            try {
+                const res = await fetch('/api/giao-dich/import/excel', {
+                    method: 'POST',
+                    body: formData,
+                    credentials: 'same-origin',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                });
+
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    if (Array.isArray(data.danhSachLoi) && data.danhSachLoi.length) {
+                        const chiTiet = data.danhSachLoi.slice(0, 10).join('<br>');
+                        ML.hienThiThongBao(`${data.thongBao || 'Import thất bại'}<br>${chiTiet}`, 'error', 8000);
+                    } else {
+                        ML.hienThiThongBao(data.thongBao || data.loi || 'Import thất bại', 'error');
+                    }
+                    return;
+                }
+
+                ML.hienThiThongBao(data.thongBao || 'Import dữ liệu thành công', 'success');
+                if (Array.isArray(data.danhSachLoi) && data.danhSachLoi.length) {
+                    ML.hienThiThongBao(`Đã tự động chuẩn hóa ${data.danhSachLoi.length} dòng dữ liệu`, 'warning', 6000);
+                }
+                taiDanhSach(0);
+                taiTagCloud();
+                taiGoiYNhan();
+            } catch (e) {
+                ML.hienThiThongBao(e.message || 'Import thất bại', 'error');
+            } finally {
+                input.value = '';
+                ML.anLoading();
+            }
+        }
+
+        function taiMauImportExcel() {
+            window.open('/api/giao-dich/import/template?loaiMacDinh=CHI_TIEU', '_blank');
         }
 
         taiDanhSach();
